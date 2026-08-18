@@ -1,0 +1,42 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-az-navy: #131921;
+  --color-az-navy-light: #232f3e;
+  --color-az-orange: #ff9900;
+  --color-az-orange-dark: #e88a00;
+  --color-az-yellow: #f3a847;
+  --color-az-bg: #f7f8fa;
+  --color-az-bg-dark: #0f1111;
+  --color-az-surface-dark: #1a1c1d;
+  --color-az-border-dark: #2b2e2f;
+  --color-az-link: #007185;
+  --color-az-success: #067d62;
+  --color-az-danger: #c7511f;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background-color: var(--color-az-bg);
+}
+
+.dark body {
+  background-color: var(--color-az-bg-dark);
+  color: #e7e9ea;
+}
+
+::selection {
+  background: var(--color-az-orange);
+  color: #131921;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #cbd3d8 transparent;
+}
