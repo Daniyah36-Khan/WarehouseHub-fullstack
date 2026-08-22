@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useDispatch, useSelector } from "react-redux";
 import { Plus, Trash2, X } from "lucide-react";
 import { useData } from "../context/DataContext";
 import { useToast } from "../context/ToastContext";
@@ -7,12 +8,23 @@ import Modal from "../components/Modal";
 import ConfirmDialog from "../components/ConfirmDialog";
 import { SelectField } from "./Products";
 import { calcOrderRevenue } from "../utils/calculations";
+import { fetchOrders, createOrder, updateOrderStatus as updateOrderStatusAction, deleteOrder as deleteOrderAction } from "../redux/orders/orderActions";
+import { selectOrders } from "../redux/orders/orderSelectors";
+import { fetchProducts } from "../redux/products/productActions";
+import { selectProducts } from "../redux/products/productSelectors";
 
 const STATUSES = ["Pending", "Processing", "Completed", "Cancelled"];
 
 export default function Orders() {
-  const { products, orders, addOrder, updateOrderStatus, deleteOrder } = useData();
   const { showToast } = useToast();
+  const dispatch = useDispatch();
+  const products = useSelector(selectProducts);
+  const orders = useSelector(selectOrders);
+
+  useEffect(() => {
+    dispatch(fetchProducts());
+    dispatch(fetchOrders());
+  }, [dispatch]);
   const [modalOpen, setModalOpen] = useState(false);
   const [customer, setCustomer] = useState("");
   const [items, setItems] = useState([{ productId: "", qty: 1 }]);
@@ -30,7 +42,7 @@ export default function Orders() {
     setItems(items.filter((_, idx) => idx !== i));
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
     const validItems = items
       .filter((it) => it.productId && it.qty)
@@ -39,7 +51,8 @@ export default function Orders() {
         return { productId: it.productId, qty: Number(it.qty), price: p?.sellingPrice || 0 };
       });
     if (!customer || validItems.length === 0) return;
-    addOrder({ customer, items: validItems, status: "Pending" });
+    await dispatch(createOrder({ customerName: customer, items: validItems, status: "Pending" }));
+    dispatch(fetchProducts());
     showToast("Order created");
     setModalOpen(false);
     setCustomer("");
@@ -49,8 +62,8 @@ export default function Orders() {
   const productName = (id) => products.find((p) => p.id === id)?.name || "—";
 
   const columns = [
-    { key: "id", label: "Order ID", render: (r) => r.id.slice(-8).toUpperCase() },
-    { key: "customer", label: "Customer" },
+    { key: "id", label: "Order ID", render: (r) => `ORD-${String(r.id).padStart(4, "0")}` },
+    { key: "customer", label: "Customer", render: (r) => r.customerName },
     { key: "date", label: "Date", render: (r) => new Date(r.date).toLocaleDateString() },
     {
       key: "items",
@@ -65,7 +78,8 @@ export default function Orders() {
         <select
           value={r.status}
           onChange={(e) => {
-            updateOrderStatus(r.id, e.target.value);
+            dispatch(updateOrderStatusAction({ id: r.id, status: e.target.value }));
+            dispatch(fetchProducts());
             showToast(`Order marked ${e.target.value}`);
           }}
           className="text-xs px-2 py-1 rounded-md border border-gray-200 dark:border-az-border-dark bg-transparent"
@@ -170,10 +184,10 @@ export default function Orders() {
         open={!!deleteTarget}
         onClose={() => setDeleteTarget(null)}
         onConfirm={() => {
-          deleteOrder(deleteTarget.id);
+          dispatch(deleteOrderAction(deleteTarget.id));
           showToast("Order deleted", "error");
         }}
-        message={`Delete order for "${deleteTarget?.customer}"?`}
+        message={`Delete order for "${deleteTarget?.customerName}"?`}
       />
     </div>
   );

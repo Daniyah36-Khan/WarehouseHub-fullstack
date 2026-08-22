@@ -1,17 +1,29 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useDispatch, useSelector } from "react-redux";
 import { ArrowUpFromLine } from "lucide-react";
 import { useData } from "../context/DataContext";
 import { useToast } from "../context/ToastContext";
 import DataTable from "../components/DataTable";
 import { Field, SelectField } from "./Products";
+import { fetchStockLogs, stockOut as stockOutAction } from "../redux/stock/stockActions";
+import { selectStockLogs } from "../redux/stock/stockSelectors";
+import { fetchProducts } from "../redux/products/productActions";
+import { selectProducts } from "../redux/products/productSelectors";
 
 export default function StockOut() {
-  const { products, stockLogs, stockOut } = useData();
   const { showToast } = useToast();
+  const dispatch = useDispatch();
+  const products = useSelector(selectProducts);
+  const stockLogs = useSelector(selectStockLogs);
   const [form, setForm] = useState({ productId: "", qty: "", note: "" });
   const [error, setError] = useState("");
 
-  function handleSubmit(e) {
+  useEffect(() => {
+    dispatch(fetchProducts());
+    dispatch(fetchStockLogs());
+  }, [dispatch]);
+
+  async function handleSubmit(e) {
     e.preventDefault();
     setError("");
     const product = products.find((p) => p.id === form.productId);
@@ -20,7 +32,8 @@ export default function StockOut() {
       setError(`Only ${product.quantity} units available in stock.`);
       return;
     }
-    stockOut(form);
+    await dispatch(stockOutAction(form));
+    dispatch(fetchProducts());
     showToast("Stock removed successfully");
     setForm({ productId: "", qty: "", note: "" });
   }

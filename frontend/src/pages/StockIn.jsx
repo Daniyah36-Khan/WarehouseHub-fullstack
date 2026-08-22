@@ -1,19 +1,32 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useDispatch, useSelector } from "react-redux";
 import { ArrowDownToLine } from "lucide-react";
 import { useData } from "../context/DataContext";
 import { useToast } from "../context/ToastContext";
 import DataTable from "../components/DataTable";
 import { Field, SelectField } from "./Products";
+import { fetchStockLogs, stockIn as stockInAction } from "../redux/stock/stockActions";
+import { selectStockLogs } from "../redux/stock/stockSelectors";
+import { fetchProducts } from "../redux/products/productActions";
+import { selectProducts } from "../redux/products/productSelectors";
 
 export default function StockIn() {
-  const { products, stockLogs, stockIn } = useData();
   const { showToast } = useToast();
+  const dispatch = useDispatch();
+  const products = useSelector(selectProducts);
+  const stockLogs = useSelector(selectStockLogs);
   const [form, setForm] = useState({ productId: "", qty: "", note: "" });
 
-  function handleSubmit(e) {
+  useEffect(() => {
+    dispatch(fetchProducts());
+    dispatch(fetchStockLogs());
+  }, [dispatch]);
+
+  async function handleSubmit(e) {
     e.preventDefault();
     if (!form.productId || !form.qty) return;
-    stockIn(form);
+    await dispatch(stockInAction(form));
+    dispatch(fetchProducts());
     showToast("Stock added successfully");
     setForm({ productId: "", qty: "", note: "" });
   }

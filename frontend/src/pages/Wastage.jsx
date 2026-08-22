@@ -1,17 +1,30 @@
-import { useState } from "react";
+import { useState, useEffect, useMemo } from "react";
+import { useDispatch, useSelector } from "react-redux";
 import { Trash2 } from "lucide-react";
 import { useData } from "../context/DataContext";
 import { useToast } from "../context/ToastContext";
 import DataTable from "../components/DataTable";
 import { Field, SelectField } from "./Products";
+import { fetchWastage, createWastage, deleteWastage as deleteWastageAction } from "../redux/wastage/wastageActions";
+import { selectWastage } from "../redux/wastage/wastageSelectors";
+import { fetchProducts } from "../redux/products/productActions";
+import { selectProducts } from "../redux/products/productSelectors";
 
 export default function Wastage() {
-  const { products, wastage, addWastage, deleteWastage, productsById } = useData();
   const { showToast } = useToast();
+  const dispatch = useDispatch();
+  const products = useSelector(selectProducts);
+  const wastage = useSelector(selectWastage);
+  const productsById = useMemo(() => Object.fromEntries(products.map((p) => [p.id, p])), [products]);
   const [form, setForm] = useState({ productId: "", qty: "", reason: "" });
   const [error, setError] = useState("");
 
-  function handleSubmit(e) {
+  useEffect(() => {
+    dispatch(fetchProducts());
+    dispatch(fetchWastage());
+  }, [dispatch]);
+
+  async function handleSubmit(e) {
     e.preventDefault();
     setError("");
     const product = products.find((p) => p.id === form.productId);
@@ -20,7 +33,8 @@ export default function Wastage() {
       setError(`Only ${product.quantity} units available.`);
       return;
     }
-    addWastage(form);
+    await dispatch(createWastage(form));
+    dispatch(fetchProducts());
     showToast("Wastage recorded");
     setForm({ productId: "", qty: "", reason: "" });
   }
@@ -47,7 +61,7 @@ export default function Wastage() {
       render: (r) => (
         <button
           onClick={() => {
-            deleteWastage(r.id);
+            dispatch(deleteWastageAction(r.id));
             showToast("Entry removed", "error");
           }}
           className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-white/10 text-az-danger"

@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useDispatch, useSelector } from "react-redux";
 import { Plus, Pencil, Trash2 } from "lucide-react";
 import { useData } from "../context/DataContext";
 import { useToast } from "../context/ToastContext";
@@ -6,10 +7,21 @@ import DataTable from "../components/DataTable";
 import Modal from "../components/Modal";
 import ConfirmDialog from "../components/ConfirmDialog";
 import { Field } from "./Products";
+import { fetchCategories, createCategory, updateCategory, deleteCategory } from "../redux/categories/categorySlice";
+import { selectCategories } from "../redux/categories/categorySelectors";
+import { fetchProducts } from "../redux/products/productActions";
+import { selectProducts } from "../redux/products/productSelectors";
 
 export default function Categories() {
-  const { categories, products, addCategory, updateCategory, deleteCategory } = useData();
   const { showToast } = useToast();
+  const dispatch = useDispatch();
+  const categories = useSelector(selectCategories);
+  const products = useSelector(selectProducts);
+
+  useEffect(() => {
+    dispatch(fetchCategories());
+    dispatch(fetchProducts());
+  }, [dispatch]);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [name, setName] = useState("");
@@ -28,10 +40,10 @@ export default function Categories() {
   function handleSubmit(e) {
     e.preventDefault();
     if (editing) {
-      updateCategory(editing.id, { name });
+      dispatch(updateCategory({ id: editing.id, payload: { name } }));
       showToast("Category updated");
     } else {
-      addCategory({ name });
+      dispatch(createCategory({ name }));
       showToast("Category added");
     }
     setModalOpen(false);
@@ -92,7 +104,7 @@ export default function Categories() {
         open={!!deleteTarget}
         onClose={() => setDeleteTarget(null)}
         onConfirm={() => {
-          deleteCategory(deleteTarget.id);
+          dispatch(deleteCategory(deleteTarget.id));
           showToast("Category deleted", "error");
         }}
         message={`Delete "${deleteTarget?.name}"?`}

@@ -1,10 +1,17 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useDispatch, useSelector } from "react-redux";
 import { Plus, Pencil, Trash2, AlertTriangle } from "lucide-react";
 import { useData } from "../context/DataContext";
 import { useToast } from "../context/ToastContext";
 import DataTable from "../components/DataTable";
 import Modal from "../components/Modal";
 import ConfirmDialog from "../components/ConfirmDialog";
+import { fetchProducts, createProduct, updateProduct, deleteProduct } from "../redux/products/productActions";
+import { selectProducts, selectProductsLoading } from "../redux/products/productSelectors";
+import { fetchCategories } from "../redux/categories/categorySlice";
+import { selectCategories } from "../redux/categories/categorySelectors";
+import { fetchSuppliers } from "../redux/suppliers/supplierSlice";
+import { selectSuppliers } from "../redux/suppliers/supplierSelectors";
 
 const empty = {
   name: "",
@@ -20,16 +27,19 @@ const empty = {
 };
 
 export default function Products() {
-  const {
-    products,
-    categories,
-    suppliers,
-    addProduct,
-    updateProduct,
-    deleteProduct,
-    lowStockThreshold,
-  } = useData();
+  const { lowStockThreshold } = useData();
   const { showToast } = useToast();
+  const dispatch = useDispatch();
+  const products = useSelector(selectProducts);
+  const loading = useSelector(selectProductsLoading);
+  const categories = useSelector(selectCategories);
+  const suppliers = useSelector(selectSuppliers);
+
+  useEffect(() => {
+    dispatch(fetchProducts());
+    dispatch(fetchCategories());
+    dispatch(fetchSuppliers());
+  }, [dispatch]);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -59,10 +69,10 @@ export default function Products() {
       quantity: Number(form.quantity),
     };
     if (editing) {
-      updateProduct(editing.id, payload);
+      dispatch(updateProduct({ id: editing.id, payload }));
       showToast("Product updated");
     } else {
-      addProduct(payload);
+      dispatch(createProduct(payload));
       showToast("Product added");
     }
     setModalOpen(false);
@@ -138,11 +148,15 @@ export default function Products() {
         </button>
       </div>
 
-      <DataTable
-        columns={columns}
-        rows={products}
-        searchKeys={["name", "sku", "barcode"]}
-      />
+      {loading ? (
+        <p className="text-sm text-gray-500">Loading products...</p>
+      ) : (
+        <DataTable
+          columns={columns}
+          rows={products}
+          searchKeys={["name", "sku", "barcode"]}
+        />
+      )}
 
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? "Edit Product" : "Add Product"} wide>
         <form onSubmit={handleSubmit} className="grid sm:grid-cols-2 gap-4">
@@ -189,7 +203,7 @@ export default function Products() {
         open={!!deleteTarget}
         onClose={() => setDeleteTarget(null)}
         onConfirm={() => {
-          deleteProduct(deleteTarget.id);
+          dispatch(deleteProduct(deleteTarget.id));
           showToast("Product deleted", "error");
         }}
         message={`Delete "${deleteTarget?.name}"? This cannot be undone.`}

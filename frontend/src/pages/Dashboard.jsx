@@ -21,21 +21,77 @@ import {
   Cell,
   Legend,
 } from "recharts";
+import { useEffect, useMemo } from "react";
+import { useDispatch, useSelector } from "react-redux";
 import { useData } from "../context/DataContext";
 import KpiCard from "../components/KpiCard";
-import { useMemo } from "react";
+import { calcProductProfit, calcOrderRevenue, calcWastageLoss, isLowStock } from "../utils/calculations";
+
+import { fetchProducts } from "../redux/products/productActions";
+import { selectProducts } from "../redux/products/productSelectors";
+import { fetchCategories } from "../redux/categories/categorySlice";
+import { selectCategories } from "../redux/categories/categorySelectors";
+import { fetchOrders } from "../redux/orders/orderActions";
+import { selectOrders } from "../redux/orders/orderSelectors";
+import { fetchWastage } from "../redux/wastage/wastageActions";
+import { selectWastage } from "../redux/wastage/wastageSelectors";
 
 const COLORS = ["#FF9900", "#232F3E", "#067D62", "#C7511F", "#007185"];
 
 export default function Dashboard() {
-  const { products, categories, orders, kpis, lowStockProducts } = useData();
+  const { lowStockThreshold } = useData();
+  const dispatch = useDispatch();
+  const products = useSelector(selectProducts);
+  const categories = useSelector(selectCategories);
+  const orders = useSelector(selectOrders);
+  const wastage = useSelector(selectWastage);
+
+  useEffect(() => {
+    dispatch(fetchProducts());
+    dispatch(fetchCategories());
+    dispatch(fetchOrders());
+    dispatch(fetchWastage());
+  }, [dispatch]);
+
+  const productsById = useMemo(
+    () => Object.fromEntries(products.map((p) => [p.id, p])),
+    [products]
+  );
+
+  const kpis = useMemo(() => {
+    const totalProducts = products.length;
+    const totalStock = products.reduce((s, p) => s + Number(p.quantity || 0), 0);
+    const totalOrders = orders.length;
+    const pendingOrders = orders.filter((o) => o.status === "Pending").length;
+    const revenue = orders
+      .filter((o) => o.status !== "Cancelled")
+      .reduce((s, o) => s + calcOrderRevenue(o), 0);
+    const inventoryProfit = products.reduce((s, p) => s + calcProductProfit(p), 0);
+    const wastageLoss = calcWastageLoss(wastage, productsById);
+    const profit = inventoryProfit - wastageLoss;
+    return {
+      totalProducts,
+      totalStock,
+      totalOrders,
+      pendingOrders,
+      revenue,
+      profit,
+      loss: wastageLoss,
+      wastageCount: wastage.reduce((s, w) => s + Number(w.qty || 0), 0),
+    };
+  }, [products, orders, wastage, productsById]);
+
+  const lowStockProducts = useMemo(
+    () => products.filter((p) => isLowStock(p, lowStockThreshold)),
+    [products, lowStockThreshold]
+  );
 
   const categoryStock = useMemo(
     () =>
       categories.map((c) => ({
         name: c.name,
         value: products
-          .filter((p) => p.categoryId === c.id)
+          .filter((p) => p.categoryId === String(c.id) || p.categoryId === c.id)
           .reduce((s, p) => s + Number(p.quantity || 0), 0),
       })),
     [categories, products]

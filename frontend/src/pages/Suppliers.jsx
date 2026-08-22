@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useDispatch, useSelector } from "react-redux";
 import { Plus, Pencil, Trash2 } from "lucide-react";
 import { useData } from "../context/DataContext";
 import { useToast } from "../context/ToastContext";
@@ -6,12 +7,17 @@ import DataTable from "../components/DataTable";
 import Modal from "../components/Modal";
 import ConfirmDialog from "../components/ConfirmDialog";
 import { Field } from "./Products";
+import { fetchSuppliers, createSupplier, updateSupplier, deleteSupplier } from "../redux/suppliers/supplierSlice";
+import { selectSuppliers } from "../redux/suppliers/supplierSelectors";
 
 const empty = { name: "", phone: "", email: "" };
 
 export default function Suppliers() {
-  const { suppliers, addSupplier, updateSupplier, deleteSupplier } = useData();
   const { showToast } = useToast();
+  const dispatch = useDispatch();
+  const suppliers = useSelector(selectSuppliers);
+
+  useEffect(() => { dispatch(fetchSuppliers()); }, [dispatch]);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(empty);
@@ -30,10 +36,10 @@ export default function Suppliers() {
   function handleSubmit(e) {
     e.preventDefault();
     if (editing) {
-      updateSupplier(editing.id, form);
+      dispatch(updateSupplier({ id: editing.id, payload: form }));
       showToast("Supplier updated");
     } else {
-      addSupplier(form);
+      dispatch(createSupplier(form));
       showToast("Supplier added");
     }
     setModalOpen(false);
@@ -93,7 +99,7 @@ export default function Suppliers() {
         open={!!deleteTarget}
         onClose={() => setDeleteTarget(null)}
         onConfirm={() => {
-          deleteSupplier(deleteTarget.id);
+          dispatch(deleteSupplier(deleteTarget.id));
           showToast("Supplier deleted", "error");
         }}
         message={`Delete "${deleteTarget?.name}"?`}

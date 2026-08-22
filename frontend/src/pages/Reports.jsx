@@ -1,5 +1,17 @@
 import { Download } from "lucide-react";
-import { useData } from "../context/DataContext";
+import { useEffect, useMemo } from "react";
+import { useDispatch, useSelector } from "react-redux";
+import { fetchProducts } from "../redux/products/productActions";
+import { selectProducts } from "../redux/products/productSelectors";
+import { fetchCategories } from "../redux/categories/categorySlice";
+import { selectCategories } from "../redux/categories/categorySelectors";
+import { fetchSuppliers } from "../redux/suppliers/supplierSlice";
+import { selectSuppliers } from "../redux/suppliers/supplierSelectors";
+import { fetchOrders } from "../redux/orders/orderActions";
+import { selectOrders } from "../redux/orders/orderSelectors";
+import { fetchWastage } from "../redux/wastage/wastageActions";
+import { selectWastage } from "../redux/wastage/wastageSelectors";
+import { calcWastageLoss, calcOrderRevenue as calcRev } from "../utils/calculations";
 import { useToast } from "../context/ToastContext";
 import { exportToCsv } from "../utils/exportCsv";
 import { calcOrderRevenue, calcProductProfit } from "../utils/calculations";
@@ -7,8 +19,30 @@ import KpiCard from "../components/KpiCard";
 import { DollarSign, TrendingUp, TrendingDown, Package } from "lucide-react";
 
 export default function Reports() {
-  const { products, categories, suppliers, orders, wastage, kpis, productsById } = useData();
   const { showToast } = useToast();
+  const dispatch = useDispatch();
+  const products = useSelector(selectProducts);
+  const categories = useSelector(selectCategories);
+  const suppliers = useSelector(selectSuppliers);
+  const orders = useSelector(selectOrders);
+  const wastage = useSelector(selectWastage);
+
+  useEffect(() => {
+    dispatch(fetchProducts());
+    dispatch(fetchCategories());
+    dispatch(fetchSuppliers());
+    dispatch(fetchOrders());
+    dispatch(fetchWastage());
+  }, [dispatch]);
+
+  const productsById = useMemo(() => Object.fromEntries(products.map((p) => [p.id, p])), [products]);
+
+  const kpis = useMemo(() => {
+    const revenue = orders.filter((o) => o.status !== "Cancelled").reduce((s, o) => s + calcRev(o), 0);
+    const inventoryProfit = products.reduce((s, p) => s + calcProductProfit(p), 0);
+    const loss = calcWastageLoss(wastage, productsById);
+    return { revenue, profit: inventoryProfit - loss, loss, totalProducts: products.length };
+  }, [products, orders, wastage, productsById]);
 
   function exportProducts() {
     exportToCsv(
@@ -33,7 +67,7 @@ export default function Reports() {
       "orders_report.csv",
       orders.map((o) => ({
         OrderID: o.id,
-        Customer: o.customer,
+        Customer: o.customerName,
         Date: new Date(o.date).toLocaleDateString(),
         Items: o.items.length,
         Revenue: calcOrderRevenue(o),
